@@ -1,0 +1,36 @@
+# Rutas del gateway declaradas como código (Traefik file provider).
+http:
+  routers:
+    keycloak:
+      rule: PathPrefix(`/auth`)
+      service: keycloak
+    maestro:
+      rule: PathPrefix(`/api/maestro`)
+      service: maestro
+    proyecciones:
+      rule: PathPrefix(`/api/proyecciones`)
+      service: proyecciones
+      middlewares: [limite-archivo]
+    mano-obra:
+      rule: PathPrefix(`/api/mano-obra`)
+      service: mano-obra
+      middlewares: [limite-archivo]
+    web:
+      rule: PathPrefix(`/`)
+      priority: 1
+      service: web
+  middlewares:
+    limite-archivo:
+      buffering:
+        maxRequestBodyBytes: 20971520
+  services:
+    keycloak:
+      loadBalancer: {servers: [{url: "http://keycloak:8080"}]}
+    maestro:
+      loadBalancer: {servers: [{url: "http://maestro-service:8080"}]}
+    proyecciones:
+      loadBalancer: {servers: [{url: "http://proyecciones-service:8080"}]}
+    mano-obra:
+      loadBalancer: {servers: [{url: "http://mano-obra-service:8080"}]}
+    web:
+      loadBalancer: {servers: [{url: "http://scenario-web:80"}]}

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mapa de maestros Vanguard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Lato:wght@400;700&display=swap">
+<style>
+/* Layout: una sola columna; el diagrama principal es un SVG ancho con desplazamiento propio en pantallas angostas. */
+:root {
+  --bg: #f4f7fa; --panel: #ffffff; --fg: #2b333c; --muted: #5f6b77; --line: #8a95a1; --borde: #d8e1ea;
+  --org: #30586a; --org-bg: #e5ecf4;
+  --cat: #24623f; --cat-bg: #dcefe3;
+  --cam: #7f4c0b; --cam-bg: #f9e8cf;
+  --mo: #5a4a86; --mo-bg: #ebe7f6;
+  --f-titulo: "Poppins", system-ui, sans-serif; --f-texto: "Lato", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161c22; --panel: #1f262e; --fg: #e6ebf0; --muted: #a3afbb; --line: #7d8a97; --borde: #333e49;
+  --org: #9cc4d8; --org-bg: #22343f; --cat: #8fd1aa; --cat-bg: #1d3328; --cam: #f0c27f; --cam-bg: #3a2d19; --mo: #c3b6ee; --mo-bg: #2d2842;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161c22; --panel: #1f262e; --fg: #e6ebf0; --muted: #a3afbb; --line: #7d8a97; --borde: #333e49;
+  --org: #9cc4d8; --org-bg: #22343f; --cat: #8fd1aa; --cat-bg: #1d3328; --cam: #f0c27f; --cam-bg: #3a2d19; --mo: #c3b6ee; --mo-bg: #2d2842;
+  color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-texto); font-size: 15px; line-height: 1.5; }
+main { max-width: 1080px; margin: 0 auto; padding-block: 32px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2 { font-family: var(--f-titulo); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: 26px; } h2 { font-size: 18px; }
+p { margin: 0; max-width: 68ch; }
+.lead { color: var(--muted); }
+header { display: grid; gap: 8px; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 12px; height: 12px; border-radius: 3px; border: 2px solid; }
+.lienzo { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; overflow-x: auto; }
+.lienzo svg { display: block; min-width: 860px; width: 100%; height: auto; }
+svg text { font-family: var(--f-texto); fill: var(--fg); }
+svg .t { font-family: var(--f-titulo); font-weight: 600; font-size: 16px; }
+svg .d { font-size: 12.5px; fill: var(--muted); }
+svg .e { font-family: var(--f-mono); font-size: 11.5px; fill: var(--muted); }
+svg .f { font-size: 13px; }
+svg .grupo { font-family: var(--f-titulo); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+.b-org { fill: var(--org-bg); stroke: var(--org); } .b-cat { fill: var(--cat-bg); stroke: var(--cat); } .b-cam { fill: var(--cam-bg); stroke: var(--cam); }
+svg rect { stroke-width: 1.5; }
+.g-org { fill: var(--org); } .g-cat { fill: var(--cat); } .g-cam { fill: var(--cam); }
+.flecha { fill: none; stroke: var(--line); stroke-width: 1.6; }
+.punta { fill: var(--line); }
+.nota { font-size: 13px; color: var(--muted); }
+.fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.caja { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.mo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.nodo { border: 1.5px solid var(--mo); background: var(--mo-bg); border-radius: 8px; padding: 8px 12px; display: grid; gap: 2px; }
+.nodo b { font-family: var(--f-titulo); font-weight: 600; }
+.nodo small { color: var(--muted); font-size: 12.5px; }
+.flujo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.flujo .nodo { border-color: var(--borde); background: var(--bg); }
+.flujo .nodo.fuente { border-color: var(--org); background: var(--org-bg); }
+.sig { color: var(--muted); font-size: 18px; }
+ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+code { font-family: var(--f-mono); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mapa de maestros</h1>
+    <p class="lead">Qué datos maestros tiene el Scenario Manager y cómo se conectan. Cada flecha va de <b>uno</b> a <b>muchos</b>: una unidad de negocio tiene muchos fundos, un fundo tiene muchos sectores, y así.</p>
+    <div class="leyenda">
+      <span><i class="dot" style="border-color:var(--org);background:var(--org-bg)"></i>Dónde está (organización)</span>
+      <span><i class="dot" style="border-color:var(--cat);background:var(--cat-bg)"></i>Qué se planta (catálogo)</span>
+      <span><i class="dot" style="border-color:var(--cam);background:var(--cam-bg)"></i>Cuándo (campaña)</span>
+    </div>
+  </header>
+
+  <section class="lienzo" aria-label="Diagrama del maestro agrícola">
+    <svg viewBox="0 0 1000 580" role="img" aria-labelledby="titulo-svg">
+      <title id="titulo-svg">Maestro agrícola: unidad de negocio, fundo, sector y lote a la izquierda; cultivo, variedad, portainjerto y sistema a la derecha; campaña y lote en la campaña al centro.</title>
+      <defs>
+        <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="punta" d="M0 0 L10 5 L0 10 z"/></marker>
+      </defs>
+
+      <text class="grupo g-org" x="30" y="40">ORGANIZACIÓN</text>
+      <text class="grupo g-cam" x="380" y="40">CAMPAÑA</text>
+      <text class="grupo g-cat" x="730" y="40">CATÁLOGO</text>
+
+      <!-- flechas (debajo de las cajas) -->
+      <path class="flecha" d="M150 136 V178" marker-end="url(#p)"/>
+      <path class="flecha" d="M150 264 V306" marker-end="url(#p)"/>
+      <path class="flecha" d="M150 392 V434" marker-end="url(#p)"/>
+      <path class="flecha" d="M270 94 H378" marker-end="url(#p)"/>
+      <path class="flecha" d="M730 94 H622" marker-end="url(#p)"/>
+      <path class="flecha" d="M500 136 V288" marker-end="url(#p)"/>
+      <path class="flecha" d="M270 477 H378" marker-end="url(#p)"/>
+      <path class="flecha" d="M970 94 H988 V221 H972" marker-end="url(#p)"/>
+      <path class="flecha" d="M988 221 V349 H972" marker-end="url(#p)"/>
+      <path class="flecha" d="M988 349 V477 H972" marker-end="url(#p)"/>
+      <path class="flecha" d="M730 221 H676 V330 H622" marker-end="url(#p)"/>
+      <path class="flecha" d="M730 349 H622" marker-end="url(#p)"/>
+      <path class="flecha" d="M730 477 H622" marker-end="url(#p)"/>
+
+      <!-- organización -->
+      <rect class="b-org" x="30" y="52" width="240" height="84" rx="8"/>
+      <text class="t" x="46" y="80">Unidad de negocio</text>
+      <text class="d" x="46" y="100">Proyecto dueño de los fundos</text>
+      <text class="e" x="46" y="122">GOA · Piscu</text>
+
+      <rect class="b-org" x="30" y="180" width="240" height="84" rx="8"/>
+      <text class="t" x="46" y="208">Fundo</text>
+      <text class="d" x="46" y="228">Predio agrícola</text>
+      <text class="e" x="46" y="250">código y nombre</text>
+
+      <rect class="b-org" x="30" y="308" width="240" height="84" rx="8"/>
+      <text class="t" x="46" y="336">Sector</text>
+      <text class="d" x="46" y="356">Agrupa lotes (en uva: equipo)</text>
+      <text class="e" x="46" y="378">E01 · GENERAL por defecto</text>
+
+      <rect class="b-org" x="30" y="436" width="240" height="84" rx="8"/>
+      <text class="t" x="46" y="464">Lote</text>
+      <text class="d" x="46" y="484">Área total y fecha de plantación</text>
+      <text class="e" x="46" y="506">CH01 · L01 · ha</text>
+
+      <!-- catálogo -->
+      <rect class="b-cat" x="730" y="52" width="240" height="84" rx="8"/>
+      <text class="t" x="746" y="80">Cultivo</text>
+      <text class="d" x="746" y="100">Con su unidad comercial</text>
+      <text class="e" x="746" y="122">UVA · ARA · caja 8.2 kg</text>
+
+      <rect class="b-cat" x="730" y="180" width="240" height="84" rx="8"/>
+      <text class="t" x="746" y="208">Variedad</text>
+      <text class="d" x="746" y="228">Variedades de cada cultivo</text>
+      <text class="e" x="746" y="250">+ alias de los Excel</text>
+
+      <rect class="b-cat" x="730" y="308" width="240" height="84" rx="8"/>
+      <text class="t" x="746" y="336">Portainjerto</text>
+      <text class="d" x="746" y="356">Por cultivo</text>
+      <text class="e" x="746" y="378">NO_APLICA si no se usa</text>
+
+      <rect class="b-cat" x="730" y="436" width="240" height="84" rx="8"/>
+      <text class="t" x="746" y="464">Sistema</text>
+      <text class="d" x="746" y="484">Sistema de conducción</text>
+      <text class="e" x="746" y="506">NO_APLICA si no se define</text>
+
+      <!-- campaña -->
+      <rect class="b-cam" x="380" y="52" width="240" height="84" rx="8"/>
+      <text class="t" x="396" y="80">Campaña</text>
+      <text class="d" x="396" y="100">Un cultivo en una unidad de negocio</text>
+      <text class="e" x="396" y="122">2026-27 · inicio–fin · abierta</text>
+
+      <rect class="b-cam" x="380" y="290" width="240" height="250" rx="8" style="stroke-width:2.5"/>
+      <text class="t" x="396" y="320">Lote en la campaña</text>
+      <text class="d" x="396" y="340">La ficha del lote en esa campaña.</text>
+      <text class="d" x="396" y="357">Es lo que usan las proyecciones.</text>
+      <text class="f" x="396" y="388">• Variedad plantada</text>
+      <text class="f" x="396" y="410">• Portainjerto y sistema</text>
+      <text class="f" x="396" y="432">• Área productiva (ha)</text>
+      <text class="f" x="396" y="454">• Plantas totales</text>
+      <text class="f" x="396" y="476">• Año y estado productivo</text>
+      <text class="f" x="396" y="498">• Atributos del cultivo</text>
+      <text class="e" x="396" y="522">un lote, una vez por campaña</text>
+    </svg>
+  </section>
+
+  <p class="nota">Cómo leerlo: el <b>lote</b> es fijo (dónde está y cuánto mide). Lo que cambia de un año a otro, como la variedad, el área productiva o la edad, va en el <b>lote en la campaña</b>. Por eso un mismo lote tiene una ficha por cada campaña. El lote también guarda su fundo, además del sector.</p>
+
+  <div class="fila">
+    <section class="caja">
+      <h2>Maestro de mano de obra</h2>
+      <div class="mo">
+        <div class="nodo"><b>Área</b><small>Campo · Packing</small></div>
+        <span class="sig" aria-hidden="true">→</span>
+        <div class="nodo"><b>Labor</b><small>con su unidad de rendimiento</small></div>
+      </div>
+      <ul class="nota">
+        <li><b>Campo</b>: poda, raleo, cosecha y limpia. Se proyectan por lote.</li>
+        <li><b>Packing</b>: selección, pesado y embalaje. Se proyectan por fundo.</li>
+      </ul>
+    </section>
+
+    <section class="caja">
+      <h2>De dónde sale cada dato</h2>
+      <div class="flujo">
+        <div class="nodo fuente"><b>Maestro agrícola</b><small>se edita aquí</small></div>
+        <span class="sig" aria-hidden="true">→</span>
+        <div class="nodo"><b>Proyecciones</b><small>copia de solo lectura</small></div>
+        <div class="nodo"><b>Mano de obra</b><small>copia de solo lectura</small></div>
+      </div>
+      <p class="nota">Campañas, variedades y lotes en la campaña se cambian solo en el maestro agrícola. Los otros módulos reciben una copia automática y no la modifican.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

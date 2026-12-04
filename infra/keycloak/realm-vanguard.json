@@ -1,0 +1,42 @@
+{
+  "realm": "vanguard",
+  "enabled": true,
+  "displayName": "Vanguard (desarrollo)",
+  "accessTokenLifespan": 1800,
+  "roles": {
+    "realm": [
+      {"name": "scn-admin-maestro", "description": "Configura el maestro agrícola"},
+      {"name": "scn-admin-reglas", "description": "Configura plantillas, factores y reglas"},
+      {"name": "scn-planificador", "description": "Carga proyecciones y usa el simulador"},
+      {"name": "scn-aprobador", "description": "Publica y archiva escenarios"},
+      {"name": "scn-consulta", "description": "Consulta escenarios publicados"},
+      {"name": "scn-admin-mano-obra", "description": "Configura los catálogos de mano de obra (áreas y labores)"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "scenario-web",
+      "name": "Vanguard Scenario Manager",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:8090/*"],
+      "webOrigins": ["http://localhost:8090"],
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:8090/*"}
+    }
+  ],
+  "users": [
+    {"username": "admin", "firstName": "Admin", "lastName": "Scenario", "email": "admin@vanguard.local", "emailVerified": true, "enabled": true,
+     "credentials": [{"type": "password", "value": "admin123", "temporary": false}],
+     "realmRoles": ["scn-admin-maestro", "scn-admin-reglas", "scn-planificador", "scn-aprobador", "scn-consulta", "scn-admin-mano-obra"]},
+    {"username": "planner", "firstName": "Planner", "lastName": "Uva", "email": "planner@vanguard.local", "emailVerified": true, "enabled": true,
+     "credentials": [{"type": "password", "value": "planner123", "temporary": false}],
+     "realmRoles": ["scn-planificador", "scn-consulta"]},
+    {"username": "aprobador", "firstName": "Aprobador", "lastName": "Planeamiento", "email": "aprobador@vanguard.local", "emailVerified": true, "enabled": true,
+     "credentials": [{"type": "password", "value": "aprobador123", "temporary": false}],
+     "realmRoles": ["scn-aprobador", "scn-consulta"]},
+    {"username": "consulta", "firstName": "Consulta", "lastName": "Comercial", "email": "consulta@vanguard.local", "emailVerified": true, "enabled": true,
+     "credentials": [{"type": "password", "value": "consulta123", "temporary": false}],
+     "realmRoles": ["scn-consulta"]}
+  ]
+}

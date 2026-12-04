@@ -1,0 +1,14 @@
+.env
+**/target/
+**/node_modules/
+**/dist/
+.DS_Store
+*.log
+respaldos/
+
+# datos y documentos de la empresa: no se versionan
+*.xlsx
+*.xls
+*.pdf
+samples/
+.claude/settings.local.json

@@ -1,0 +1,145 @@
+# Vanguard Scenario Manager - entorno local (equivalente al stack de Swarm fase 1).
+# Entrada única por Traefik en http://localhost:8090
+name: vanguard-scenario-manager
+
+services:
+  traefik:
+    image: traefik:v3.1.7
+    command:
+      - --providers.file.filename=/etc/traefik/rutas.yml
+      - --entrypoints.web.address=:80
+      - --api.dashboard=true
+      - --api.insecure=true
+      - --accesslog=true
+    ports:
+      - "8090:80"
+      - "8091:8080"
+    volumes:
+      - ./infra/traefik/rutas.yml:/etc/traefik/rutas.yml:ro
+
+  postgres:
+    image: postgres:16-alpine
+    # Auditoría en TIMESTAMP WITHOUT TIME ZONE (Lineamiento BD 2.7.3): la hora es la de la zona del servidor.
+    command: ["postgres", "-c", "timezone=America/Lima", "-c", "log_timezone=America/Lima"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      MAESTRO_DB_PASSWORD: ${MAESTRO_DB_PASSWORD}
+      PROYECCION_DB_PASSWORD: ${PROYECCION_DB_PASSWORD}
+      MANO_OBRA_DB_PASSWORD: ${MANO_OBRA_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      retries: 20
+
+  kafka-init:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for t in maestro.campania.cambiado.v1 maestro.lote-campania.cambiado.v1 maestro.variedad.cambiado.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$t --partitions 1 --replication-factor 1 --config cleanup.policy=compact
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic proyecciones.escenario.publicado.v1 --partitions 1 --replication-factor 1
+    restart: "no"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: http://localhost:8090/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./infra/keycloak/realm-vanguard.json:/opt/keycloak/data/import/realm-vanguard.json:ro
+
+  maestro-service:
+    build: ./services/maestro-service
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+    environment:
+      JAVA_OPTS: "-XX:MaxRAMPercentage=75 -Duser.timezone=America/Lima"
+      DB_URL: jdbc:postgresql://postgres:5432/bd_maestro_agricola_dev
+      DB_USER: app_ms_local_maestroagricola
+      DB_PASSWORD: ${MAESTRO_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OIDC_SERVER_URL: http://keycloak:8080/auth/realms/vanguard
+      OIDC_ISSUER: http://localhost:8090/auth/realms/vanguard
+
+  proyecciones-service:
+    build: ./services/proyecciones-service
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+    environment:
+      JAVA_OPTS: "-XX:MaxRAMPercentage=75 -Duser.timezone=America/Lima"
+      DB_URL: jdbc:postgresql://postgres:5432/bd_proyeccion_dev
+      DB_USER: app_ms_local_proyeccion
+      DB_PASSWORD: ${PROYECCION_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OIDC_SERVER_URL: http://keycloak:8080/auth/realms/vanguard
+      OIDC_ISSUER: http://localhost:8090/auth/realms/vanguard
+      ARCHIVOS_RUTA_BASE: /data/archivos
+      # Asistente de IA de factores: define ANTHROPIC_API_KEY en .env para activarlo (opcional)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      IA_MODELO: ${IA_MODELO:-claude-haiku-5-5}
+      IA_MODELO_AVANZADO: ${IA_MODELO_AVANZADO:-claude-opus-5-5}
+      IA_BUSQUEDA_WEB: ${IA_BUSQUEDA_WEB:-true}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+    volumes:
+      - archivos:/data/archivos
+
+  mano-obra-service:
+    build: ./services/mano-obra-service
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+    environment:
+      JAVA_OPTS: "-XX:MaxRAMPercentage=75 -Duser.timezone=America/Lima"
+      DB_URL: jdbc:postgresql://postgres:5432/bd_mano_obra_dev
+      DB_USER: app_ms_local_manoobra
+      DB_PASSWORD: ${MANO_OBRA_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OIDC_SERVER_URL: http://keycloak:8080/auth/realms/vanguard
+      OIDC_ISSUER: http://localhost:8090/auth/realms/vanguard
+
+  scenario-web:
+    build: ./web/scenario-web
+
+volumes:
+  pgdata:
+  kafkadata:
+  archivos:
